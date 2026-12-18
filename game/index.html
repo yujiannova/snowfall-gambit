@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snowfall Gambit — 听雪牌局</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, "Songti SC", serif; background: #0b1626; color: #f3e9d2; overflow: hidden; }
+  #snow { position: fixed; inset: 0; }
+  #stage { position: relative; width: 1280px; height: 800px; margin: 0 auto; }
+  .lantern { position: absolute; width: 54px; height: 68px; border-radius: 46%;
+    background: radial-gradient(circle at 50% 42%, #ffe9a8, #f2a541 62%, #b85c1e);
+    box-shadow: 0 0 70px 26px rgba(242,165,65,.38); }
+  .lantern::before { content:""; position:absolute; left:50%; top:-64px; width:2px; height:64px; background:#5a4632; }
+  .lantern::after { content:"福"; position:absolute; inset:0; display:grid; place-items:center; color:#7a2d12; font-size:26px; font-weight:bold; }
+  #hud { position:absolute; top:18px; left:0; right:0; display:flex; justify-content:space-between; padding:0 34px; z-index:5; }
+  .panel { background:rgba(10,22,40,.78); border:1px solid #c9a45c; border-radius:14px; padding:10px 18px; font-size:21px; }
+  .panel b { color:#ffd98a; font-size:27px; }
+  #trump { text-align:center; }
+  #trump .big { font-size:34px; font-weight:bold; }
+  .hand { position:absolute; left:0; right:0; display:flex; justify-content:center; z-index:4; }
+  #oppHand { top:118px; } #myHand { bottom:26px; }
+  .card { width:104px; height:148px; margin:0 -13px; border-radius:12px; background:linear-gradient(160deg,#fff8e7,#f0dfba);
+    border:2px solid #b98d4f; box-shadow:0 8px 18px rgba(0,0,0,.5); position:relative; transition:transform .18s; flex:none; }
+  .card .rank { position:absolute; top:6px; left:9px; font-size:30px; font-weight:bold; line-height:1; }
+  .card .suit { position:absolute; inset:0; display:grid; place-items:center; font-size:58px; font-weight:bold; }
+  .card .name { position:absolute; bottom:7px; left:0; right:0; text-align:center; font-size:15px; letter-spacing:2px; }
+  .card.back { background:repeating-linear-gradient(45deg,#274b73 0 10px,#1d3a5c 10px 20px); border-color:#c9a45c; }
+  .card.back .suit { color:#ffd98a; font-size:44px; }
+  #myHand .card.playable { cursor:pointer; }
+  #myHand .card.playable:hover { transform:translateY(-26px) rotate(-1deg); box-shadow:0 18px 26px rgba(0,0,0,.55),0 0 0 3px #ffd98a; }
+  #myHand .card.dim { filter:grayscale(.55) brightness(.72); }
+  #table { position:absolute; top:300px; left:0; right:0; display:flex; justify-content:center; gap:90px; z-index:3; }
+  .slot { text-align:center; }
+  .slot .who { font-size:19px; letter-spacing:3px; color:#d8c491; margin-bottom:8px; }
+  .slot .card { margin:0; width:118px; height:168px; }
+  .slot .card .suit { font-size:66px; }
+  .empty { width:118px; height:168px; border:2px dashed rgba(201,164,92,.55); border-radius:12px; display:grid; place-items:center; color:#9db4cc; font-size:17px; }
+  #msg { position:absolute; top:512px; left:0; right:0; text-align:center; font-size:27px; color:#ffe9b8; text-shadow:0 2px 8px #000; z-index:5; }
+  .screen { position:absolute; inset:0; display:grid; place-items:center; z-index:9; background:rgba(6,13,26,.55); }
+  .box { text-align:center; padding:44px 74px; border:2px solid #c9a45c; border-radius:22px; background:rgba(10,22,40,.92); box-shadow:0 0 90px rgba(242,165,65,.35); }
+  h1 { font-size:84px; letter-spacing:14px; color:#ffe9b8; text-shadow:0 4px 24px rgba(242,165,65,.6); }
+  h2 { font-size:30px; letter-spacing:8px; color:#cfe0f2; font-weight:normal; margin:6px 0 18px; }
+  .rules { font-size:20px; line-height:1.65; color:#e8dcc0; }
+  button { margin-top:26px; font:inherit; font-size:26px; letter-spacing:4px; padding:14px 52px; border-radius:999px;
+    border:2px solid #ffd98a; background:linear-gradient(#b85c1e,#8a3d12); color:#fff3d6; cursor:pointer; }
+  button:hover { filter:brightness(1.18); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="snow" width="1280" height="800"></canvas>
+<div id="stage">
+  <div class="lantern" style="left:70px;top:64px"></div>
+  <div class="lantern" style="right:70px;top:64px"></div>
+  <div id="hud">
+    <div class="panel">YOU 听雪客<br>Score <b id="myScore">0</b> · Tricks <b id="myTricks">0</b></div>
+    <div class="panel" id="trump">ROUND <b id="roundNo">1</b> / 3 · <span id="season">Winter</span><br><span class="big" id="trumpSuit">梅</span> <span id="trumpName">Plum is trump</span></div>
+    <div class="panel" style="text-align:right">RIVAL 寒江翁<br>Score <b id="oppScore">0</b> · Tricks <b id="oppTricks">0</b></div>
+  </div>
+  <div class="hand" id="oppHand"></div>
+  <div id="table">
+    <div class="slot"><div class="who">RIVAL</div><div id="oppSlot"></div></div>
+    <div class="slot"><div class="who">YOU</div><div id="mySlot"></div></div>
+  </div>
+  <div id="msg"></div>
+  <div class="hand" id="myHand"></div>
+  <div class="screen" id="titleScreen"><div class="box">
+    <h1>听雪牌局</h1><h2>SNOWFALL GAMBIT</h2>
+    <div class="rules">A trick-taking duel under the lanterns. Four suits — 梅 Plum · 兰 Orchid · 竹 Bamboo · 菊 Chrysanthemum.<br>
+    Follow the led suit if you can. The season's suit is trump and rotates every round: 冬梅 → 春兰 → 夏竹.<br>
+    Win tricks to score; trump tricks pay double. Best score after 3 rounds takes the courtyard.</div>
+    <button id="startBtn">开局 · DEAL</button>
+  </div></div>
+  <div class="screen hidden" id="endScreen"><div class="box">
+    <h1 id="endTitle">胜</h1><h2 id="endSub">VICTORY</h2>
+    <div class="rules" id="endText"></div>
+    <button id="againBtn">再来一局 · PLAY AGAIN</button>
+  </div></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
